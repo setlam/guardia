@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>GuardIA</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:      #0D0D0D;
+      --bg2:     #101010;
+      --bg3:     #1a1a1a;
+      --bg4:     #222;
+      --border:  #2a2a2a;
+      --green:   #00C896;
+      --green2:  #00a87e;
+      --red:     #ff1744;
+      --red2:    #b71c1c;
+      --orange:  #ff9800;
+      --text:    #e0e0e0;
+      --text2:   #888;
+      --text3:   #444;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+      padding-top: calc(env(safe-area-inset-top, 0px) + 20px);
+      overflow-y: auto;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      background: var(--bg);
+    }
+    .screen.active { opacity: 1; pointer-events: all; }
+
+    /* ── Typography ── */
+    h1 { font-size: 28px; font-weight: 800; line-height: 1.15; }
+    h2 { font-size: 22px; font-weight: 700; line-height: 1.2; }
+    h3 { font-size: 16px; font-weight: 600; }
+    p  { font-size: 14px; color: var(--text2); line-height: 1.6; }
+    small { font-size: 12px; color: var(--text3); }
+
+    /* ── Spacing helpers ── */
+    .h8  { height: 8px;  flex-shrink: 0; }
+    .h12 { height: 12px; flex-shrink: 0; }
+    .h16 { height: 16px; flex-shrink: 0; }
+    .h20 { height: 20px; flex-shrink: 0; }
+    .h24 { height: 24px; flex-shrink: 0; }
+    .h32 { height: 32px; flex-shrink: 0; }
+    .spacer { flex: 1; min-height: 16px; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: block; width: 100%; padding: 16px;
+      border: none; border-radius: 14px;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+      letter-spacing: 0.2px; text-align: center;
+      -webkit-appearance: none;
+    }
+    .btn:active { transform: scale(0.96); opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; pointer-events: none; }
+    .btn-primary  { background: var(--green);  color: #000; }
+    .btn-danger   { background: var(--red);    color: #fff; }
+    .btn-ghost    { background: var(--bg3);    color: var(--text); border: 1px solid var(--border); }
+    .btn-outline  { background: transparent;   color: var(--text); border: 1.5px solid var(--border); }
+    .btn-sm       { padding: 10px 16px; font-size: 13px; border-radius: 10px; font-weight: 600; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    /* ── Inputs ── */
+    .field { margin-bottom: 14px; }
+    .label {
+      display: block; font-size: 11px; font-weight: 700;
+      color: var(--text3); text-transform: uppercase;
+      letter-spacing: 0.7px; margin-bottom: 6px;
+    }
+    .input {
+      width: 100%; background: var(--bg3);
+      border: 1.5px solid var(--border); border-radius: 11px;
+      padding: 13px 14px; color: var(--text); font-size: 16px;
+      outline: none; transition: border-color 0.15s;
+      -webkit-appearance: none;
+    }
+    .input:focus { border-color: var(--green); }
+
+    /* ── Step indicator ── */
+    .steps { display: flex; gap: 6px; justify-content: center; margin-bottom: 24px; }
+    .step {
+      width: 6px; height: 6px; border-radius: 3px;
+      background: var(--border); transition: all 0.3s;
+    }
+    .step.active { background: var(--green); width: 22px; }
+    .step.done   { background: var(--green2); }
+
+    /* ── Calibration UI ── */
+    .calib-wrap { display: flex; flex-direction: column; align-items: center; gap: 20px; flex: 1; justify-content: center; }
+    .calib-ring {
+      width: 150px; height: 150px; border-radius: 50%;
+      background: var(--bg3); border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      transition: border-color 0.3s;
+    }
+    .calib-ring.active { border-color: var(--green); animation: pulse-ring 1.2s infinite; }
+    .calib-ring.done   { border-color: var(--green2); background: rgba(0,200,83,.08); }
+    .calib-fill {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(0,230,118,.18); transition: height 0.25s;
+    }
+    .calib-icon { font-size: 52px; position: relative; z-index: 1; }
+    @keyframes pulse-ring {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,230,118,.3); }
+      50%      { box-shadow: 0 0 0 10px rgba(0,230,118,0); }
+    }
+
+    /* ── Sensor status rows ── */
+    .srow {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; background: var(--bg3);
+      border-radius: 10px; margin-bottom: 8px;
+    }
+    .sdot {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .sdot.ok   { background: var(--green); }
+    .sdot.warn { background: var(--orange); }
+    .sdot.err  { background: var(--red); }
+    .sdot.idle { background: var(--border); }
+    .stext { font-size: 13px; color: var(--text2); }
+
+    /* ── Sensitivity slider ── */
+    .slider {
+      width: 100%; -webkit-appearance: none; appearance: none;
+      height: 5px; border-radius: 3px; outline: none;
+      background: linear-gradient(to right, var(--green) 50%, var(--border) 50%);
+    }
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 24px; height: 24px;
+      border-radius: 50%; background: var(--green);
+      cursor: pointer; box-shadow: 0 0 10px rgba(0,230,118,.5);
+    }
+    .slider::-moz-range-thumb {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--green); cursor: pointer; border: none;
+    }
+    .slider-labels { display: flex; justify-content: space-between; margin-top: 10px; }
+    .slider-label  { font-size: 11px; color: var(--text3); text-align: center; width: 33%; }
+
+    /* ── Premium banner ── */
+    .premium {
+      background: linear-gradient(135deg, #1a1100, #261800);
+      border: 1px solid #3a2500; border-radius: 14px;
+      padding: 14px; display: flex; align-items: center; gap: 12px;
+    }
+    .premium-icon { font-size: 26px; flex-shrink: 0; }
+    .premium-body { flex: 1; min-width: 0; }
+    .premium-body h3 { font-size: 13px; color: var(--orange); margin-bottom: 2px; }
+    .premium-body p  { font-size: 11px; }
+    .premium-btn {
+      flex-shrink: 0; background: var(--orange); color: #000;
+      border: none; padding: 6px 14px; border-radius: 20px;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+
+    /* ── Armed screen ── */
+    #screen-armed {
+      background: #000;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .armed-center { text-align: center; opacity: 0.25; }
+    .armed-time   { font-size: 52px; font-weight: 200; color: var(--green); letter-spacing: 2px; }
+    .armed-label  { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--text3); margin-top: 4px; }
+    .armed-sensors {
+      display: flex; gap: 14px; justify-content: center;
+      margin-top: 20px; opacity: 0.4;
+    }
+    .armed-sensor-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--text3);
+    }
+    .armed-sensor-dot.on { background: var(--green); animation: blink-dot 4s infinite; }
+    .status-dot {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); right: 24px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green); animation: blink-dot 3s infinite;
+    }
+    @keyframes blink-dot {
+      0%,88%,100% { opacity: 1; }
+      94%          { opacity: 0.2; }
+    }
+    .armed-tap-hint {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+      left: 0; right: 0; text-align: center;
+      font-size: 10px; letter-spacing: 2px; color: var(--text3);
+      text-transform: uppercase; opacity: 0.3;
+    }
+
+    /* ── Alarm screen ── */
+    #screen-alarm {
+      background: var(--red2);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      animation: alarm-bg 0.5s infinite;
+    }
+    @keyframes alarm-bg {
+      0%,100% { background: var(--red2); }
+      50%      { background: #8b0000; }
+    }
+    .alarm-glyph   { font-size: 80px; animation: alarm-pulse 0.5s infinite; }
+    @keyframes alarm-pulse {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.06); }
+    }
+    .alarm-title   { font-size: 32px; font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 4px; }
+    .alarm-sub     { font-size: 14px; color: rgba(255,255,255,.65); margin-bottom: 8px; }
+    .alarm-loc     { font-size: 13px; color: rgba(255,255,255,.5); margin-bottom: 32px; min-height: 18px; }
+    .btn-cancel-alarm {
+      background: rgba(255,255,255,.18); color: #fff;
+      border: 2px solid rgba(255,255,255,.45); border-radius: 50px;
+      padding: 15px 44px; font-size: 16px; font-weight: 700;
+      cursor: pointer; transition: all 0.1s;
+    }
+    .btn-cancel-alarm:active { transform: scale(0.95); }
+    .countdown-text { font-size: 12px; color: rgba(255,255,255,.5); margin-top: 10px; min-height: 18px; }
+    .btn-use-pin {
+      margin-top: 16px;
+      background: rgba(255,255,255,.08); color: rgba(255,255,255,.6);
+      border: 1px solid rgba(255,255,255,.2); border-radius: 50px;
+      padding: 11px 32px; font-size: 13px; font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ── PIN pad ── */
+    .pin-dots { display: flex; gap: 16px; justify-content: center; margin: 24px 0; }
+    .pin-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--border); background: transparent;
+      transition: all 0.12s;
+    }
+    .pin-dot.on    { background: var(--green); border-color: var(--green); }
+    .pin-dot.wrong { background: var(--red);   border-color: var(--red); animation: shake 0.4s; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%      { transform: translateX(-7px); }
+      60%      { transform: translateX(7px); }
+    }
+    .numpad {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 12px; max-width: 260px; margin: 0 auto;
+    }
+    .nkey {
+      aspect-ratio: 1; background: var(--bg3);
+      border: 1px solid var(--border); border-radius: 50%;
+      color: var(--text); font-size: 22px; font-weight: 400;
+      cursor: pointer; display: flex; align-items: center;
+      justify-content: center; transition: all 0.1s;
+    }
+    .nkey:active { background: var(--bg4); transform: scale(0.9); }
+    .nkey.del    { font-size: 17px; color: var(--text2); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+      left: 20px; right: 20px; z-index: 9999;
+      background: var(--bg4); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 18px;
+      font-size: 14px; text-align: center; color: var(--text);
+      opacity: 0; transform: translateY(8px);
+      transition: all 0.25s; pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Location live banner ── */
+    #live-loc {
+      display: none; position: fixed; top: calc(env(safe-area-inset-top,0px) + 8px);
+      left: 12px; right: 12px; z-index: 9998;
+      background: rgba(0,200,83,.12); border: 1px solid var(--green2);
+      border-radius: 10px; padding: 9px 14px;
+      align-items: center; gap: 10px; font-size: 12px; color: var(--green);
+    }
+    #live-loc.show { display: flex; }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green); flex-shrink: 0; animation: pulse-green 1s infinite;
+    }
+    @keyframes pulse-green {
+      0%,100% { transform: scale(1); opacity: 1; }
+      50%      { transform: scale(0.75); opacity: 0.5; }
+    }
+
+    /* ── Feature row ── */
+    .feat { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px; }
+    .feat-icon { font-size: 24px; flex-shrink: 0; margin-top: 1px; }
+    .feat-body h3 { font-size: 15px; margin-bottom: 2px; }
+
+    /* ── Divider ── */
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+    /* ── Misc ── */
+    .center { text-align: center; }
+    .text-green { color: var(--green); }
+    .text-orange { color: var(--orange); }
+    .row { display: flex; align-items: center; gap: 10px; }
+
+    /* ── Footer ── */
+    .footer-brand {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text3);
+      letter-spacing: 0.3px;
+    }
+    .footer-brand a {
+      color: var(--green);
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Live location banner (shown during alarm) -->
+<div id="live-loc">
+  <div class="live-dot"></div>
+  <span>Compartiendo ubicación en tiempo real...</span>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 1 — Welcome
+════════════════════════════════════════════════════ -->
+<div class="screen active" id="screen-welcome">
+  <div class="spacer"></div>
+  <div class="center">
+    <div style="font-size:72px;margin-bottom:14px">🛡️</div>
+    <h1 style="color:var(--green);margin-bottom:6px">GuardIA</h1>
+    <p style="font-size:16px">Tu seguridad inteligente</p>
+  </div>
+  <div class="h32"></div>
+  <div class="card">
+    <div class="feat">
+      <span class="feat-icon">📡</span>
+      <div class="feat-body">
+        <h3>Triple detección por sensores</h3>
+        <p>Luz ambiental + acelerómetro + giroscopio combinados — mínimas falsas alarmas</p>
+      </div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">📍</span>
+      <div class="feat-body">
+        <h3>Ubicación inmediata por WhatsApp</h3>
+        <p>Envía GPS a tu contacto de emergencia en segundos</p>
+      </div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🔔</span>
+      <div class="feat-body">
+        <h3>Alarma en tres capas</h3>
+        <p>Vibración fuerte + sonido + pantalla roja</p>
+      </div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn btn-primary" id="btn-welcome-start">Comenzar configuración</button>
+  <div class="h12"></div>
+  <button class="btn btn-ghost btn-sm" id="btn-welcome-skip">Tengo configuración guardada →</button>
+  <div class="h16"></div>
+  <p class="footer-brand">Powered by <a href="https://aiservi.co" target="_blank" rel="noopener">aiservi.co</a></p>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 2 — Emergency Contact
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-contact">
+  <div class="steps">
+    <div class="step done"></div>
+    <div class="step active"></div>
+    <div class="step"></div>
+    <div class="step"></div>
+    <div class="step"></div>
+  </div>
+  <h2>Contacto de emergencia</h2>
+  <div class="h8"></div>
+  <p>Al detectar robo, enviaremos tu GPS aquí por WhatsApp automáticamente.</p>
+  <div class="h24"></div>
+  <div class="field">
+    <label class="label">Nombre del contacto</label>
+    <input class="input" type="text" id="inp-contact-name" placeholder="Ej: Mamá, Esposa, Amigo..." autocomplete="off">
+  </div>
+  <div class="field">
+    <label class="label">Número WhatsApp (con código de país)</label>
+    <input class="input" type="tel" id="inp-contact-phone" placeholder="+57 300 123 4567" autocomplete="off">
+  </div>
+  <div class="h8"></div>
+  <button class="btn btn-ghost btn-sm" id="btn-test-contact">📤 Enviar ubicación de prueba</button>
+  <div class="spacer"></div>
+  <button class="btn btn-primary" id="btn-contact-next">Siguiente →</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 3 — PIN Setup
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-pin">
+  <div class="steps">
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step active"></div>
+    <div class="step"></div>
+    <div class="step"></div>
+  </div>
+  <h2 id="pin-setup-title">Crea tu PIN</h2>
+  <div class="h8"></div>
+  <p id="pin-setup-desc">Este PIN desactiva la alarma. 3 intentos fallidos envía alerta de emergencia.</p>
+  <div class="pin-dots" id="pin-setup-dots">
+    <div class="pin-dot" id="sd0"></div>
+    <div class="pin-dot" id="sd1"></div>
+    <div class="pin-dot" id="sd2"></div>
+    <div class="pin-dot" id="sd3"></div>
+  </div>
+  <p id="pin-setup-hint" class="center" style="font-size:13px;color:var(--text3);margin-bottom:16px">Ingresa 4 dígitos</p>
+  <div class="numpad" id="pin-setup-pad">
+    <button class="nkey" data-n="1">1</button>
+    <button class="nkey" data-n="2">2</button>
+    <button class="nkey" data-n="3">3</button>
+    <button class="nkey" data-n="4">4</button>
+    <button class="nkey" data-n="5">5</button>
+    <button class="nkey" data-n="6">6</button>
+    <button class="nkey" data-n="7">7</button>
+    <button class="nkey" data-n="8">8</button>
+    <button class="nkey" data-n="9">9</button>
+    <button class="nkey" data-n="" style="opacity:0;pointer-events:none"></button>
+    <button class="nkey" data-n="0">0</button>
+    <button class="nkey del" data-n="⌫">⌫</button>
+  </div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 4 — Light Calibration
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-calib-light">
+  <div class="steps">
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step active"></div>
+    <div class="step"></div>
+  </div>
+  <h2>Calibrar oscuridad del bolsillo</h2>
+  <div class="h8"></div>
+  <p>Pon el teléfono en tu bolsillo como lo usarías normalmente. Aprenderemos el nivel de luz dentro.</p>
+  <div class="calib-wrap">
+    <div class="calib-ring" id="light-ring">
+      <div class="calib-fill" id="light-fill" style="height:0%"></div>
+      <span class="calib-icon" id="light-icon">🌙</span>
+    </div>
+    <div class="center">
+      <p id="light-status" style="font-size:14px;color:var(--text2)">Listo para calibrar</p>
+      <small id="light-val" style="margin-top:4px;display:block">Sensor: esperando...</small>
+    </div>
+  </div>
+  <button class="btn btn-primary" id="btn-light-start">Pon el teléfono en el bolsillo</button>
+  <div class="h12"></div>
+  <button class="btn btn-ghost btn-sm" id="btn-light-skip">Omitir (usar cámara como respaldo)</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 5 — Gait Calibration
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-calib-gait">
+  <div class="steps">
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step active"></div>
+  </div>
+  <h2>Calibrar tu manera de caminar</h2>
+  <div class="h8"></div>
+  <p>Camina 10 pasos normalmente con el teléfono en el bolsillo. Aprenderemos tu ritmo de movimiento para distinguir robo.</p>
+  <div class="calib-wrap">
+    <div class="calib-ring" id="gait-ring">
+      <div class="calib-fill" id="gait-fill" style="height:0%"></div>
+      <span class="calib-icon" id="gait-icon">🚶</span>
+    </div>
+    <div class="center">
+      <p id="gait-status" style="font-size:14px;color:var(--text2)">Listo para calibrar</p>
+      <div style="font-size:40px;font-weight:700;color:var(--green);margin-top:8px" id="step-count">0</div>
+      <small>pasos detectados</small>
+    </div>
+  </div>
+  <button class="btn btn-primary" id="btn-gait-start">Comenzar a caminar</button>
+  <div class="h12"></div>
+  <button class="btn btn-ghost btn-sm" id="btn-gait-skip">Omitir calibración de marcha</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 6 — Sensitivity + Arm
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-main">
+  <div class="h8"></div>
+  <div class="row" style="margin-bottom:20px">
+    <span style="font-size:24px">🛡️</span>
+    <h2 style="flex:1">GuardIA</h2>
+    <button class="btn btn-ghost btn-sm" id="btn-edit-contact" style="width:auto;padding:8px 14px">✏️ Contacto</button>
+  </div>
+
+  <!-- Sensor status -->
+  <div class="card" style="margin-bottom:14px">
+    <h3 style="font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px">Estado de sensores</h3>
+    <div class="srow"><div class="sdot idle" id="s-light"></div><span class="stext">Luz ambiental: <b id="s-light-t">verificando...</b></span></div>
+    <div class="srow"><div class="sdot idle" id="s-accel"></div><span class="stext">Acelerómetro: <b id="s-accel-t">verificando...</b></span></div>
+    <div class="srow" style="margin-bottom:0"><div class="sdot idle" id="s-gyro"></div><span class="stext">Giroscopio: <b id="s-gyro-t">verificando...</b></span></div>
+  </div>
+
+  <!-- Sensitivity -->
+  <div class="card" style="margin-bottom:14px">
+    <h3 style="margin-bottom:14px">Sensibilidad de detección</h3>
+    <input type="range" class="slider" id="sens-slider" min="1" max="3" value="2" step="1">
+    <div class="slider-labels">
+      <span class="slider-label">Baja<br><small>Menos falsas alarmas</small></span>
+      <span class="slider-label">Media</span>
+      <span class="slider-label">Alta<br><small>Más sensible</small></span>
+    </div>
+  </div>
+
+  <!-- Calibration summary -->
+  <div class="card" style="margin-bottom:14px">
+    <h3 style="margin-bottom:10px;font-size:13px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px">Calibración</h3>
+    <div class="srow"><div class="sdot" id="cal-light-dot" style="background:var(--border)"></div><span class="stext" id="cal-light-text">Luz: no calibrada</span></div>
+    <div class="srow" style="margin-bottom:0"><div class="sdot" id="cal-gait-dot" style="background:var(--border)"></div><span class="stext" id="cal-gait-text">Marcha: no calibrada</span></div>
+  </div>
+
+  <!-- Premium -->
+  <div class="premium" style="margin-bottom:12px">
+    <div class="premium-icon">⭐</div>
+    <div class="premium-body">
+      <h3>Alertas a contactos automáticas</h3>
+      <p>Llamada + SMS + rastreo ilimitado</p>
+    </div>
+    <button class="premium-btn" id="btn-premium">Premium</button>
+  </div>
+
+  <div class="spacer"></div>
+
+  <!-- Rewarded ad -->
+  <button class="btn btn-ghost btn-sm" id="btn-ads" style="font-size:12px;color:var(--text3);margin-bottom:10px">📺 Ver anuncio para eliminar publicidad</button>
+
+  <!-- ARM -->
+  <button class="btn btn-primary" id="btn-arm" style="padding:20px;font-size:18px;border-radius:16px;letter-spacing:.4px">
+    🛡️ ACTIVAR PROTECCIÓN
+  </button>
+  <div class="h12"></div>
+  <p class="footer-brand">Powered by <a href="https://aiservi.co" target="_blank" rel="noopener">aiservi.co</a></p>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 7 — Armed
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-armed">
+  <div class="armed-center">
+    <div class="armed-time" id="armed-clock">--:--</div>
+    <div class="armed-label">🛡️ Protección activa</div>
+    <div class="armed-sensors">
+      <div class="armed-sensor-dot" id="as-light" title="Luz"></div>
+      <div class="armed-sensor-dot" id="as-accel" title="Movimiento"></div>
+      <div class="armed-sensor-dot" id="as-gyro"  title="Rotación"></div>
+    </div>
+  </div>
+  <div class="status-dot"></div>
+  <div class="armed-tap-hint">Toca para desactivar</div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 8 — Alarm!
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-alarm">
+  <div class="alarm-glyph">🚨</div>
+  <div class="alarm-title">¡ALERTA!</div>
+  <div class="alarm-sub">Posible robo detectado</div>
+  <div class="alarm-loc" id="alarm-loc">📍 Obteniendo ubicación GPS...</div>
+  <button class="btn-cancel-alarm" id="btn-false-alarm">Falsa alarma</button>
+  <div class="countdown-text" id="countdown-text">Cancela en 5 segundos</div>
+  <button class="btn-use-pin" id="btn-goto-disarm">🔐 Ingresar PIN para desactivar</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SCREEN 9 — Disarm (PIN)
+════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-disarm">
+  <div class="h32"></div>
+  <h2 class="center">Ingresa tu PIN</h2>
+  <div class="h8"></div>
+  <p class="center" id="disarm-attempts" style="color:var(--orange);min-height:18px;font-size:13px"></p>
+  <div class="pin-dots" id="pin-disarm-dots">
+    <div class="pin-dot" id="dd0"></div>
+    <div class="pin-dot" id="dd1"></div>
+    <div class="pin-dot" id="dd2"></div>
+    <div class="pin-dot" id="dd3"></div>
+  </div>
+  <div class="numpad" id="pin-disarm-pad">
+    <button class="nkey" data-n="1">1</button>
+    <button class="nkey" data-n="2">2</button>
+    <button class="nkey" data-n="3">3</button>
+    <button class="nkey" data-n="4">4</button>
+    <button class="nkey" data-n="5">5</button>
+    <button class="nkey" data-n="6">6</button>
+    <button class="nkey" data-n="7">7</button>
+    <button class="nkey" data-n="8">8</button>
+    <button class="nkey" data-n="9">9</button>
+    <button class="nkey" style="opacity:0;pointer-events:none"></button>
+    <button class="nkey" data-n="0">0</button>
+    <button class="nkey del" data-n="⌫">⌫</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn btn-ghost btn-sm" id="btn-back-alarm">← Volver a la alarma</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     JAVASCRIPT — Core App
+══════════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ─────────────────────────────────────────────────────────────
+//  Storage helper
+// ─────────────────────────────────────────────────────────────
+const Store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v !== null ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+// ─────────────────────────────────────────────────────────────
+//  App state
+// ─────────────────────────────────────────────────────────────
+const S = {
+  // Status flags
+  isArmed:    false,
+  isAlarming: false,
+  calibLight: false,  // true = currently recording light samples
+  calibGait:  false,  // true = currently recording gait samples
+
+  // Sensor availability
+  sensors: { light: false, accel: false, gyro: false },
+
+  // Calibration data (persisted)
+  calib: {
+    lightBaseline: null,
+    lightDone: false,
+    gaitMean: null,
+    gaitStdDev: null,
+    gaitDone: false,
+    useCam: false
+  },
+
+  // Sensitivity: 1=low 2=med 3=high
+  sensitivity: 2,
+
+  // Detection event timestamps (ms since epoch, reset on arm)
+  ev: { light: 0, move: 0, rot: 0 },
+
+  // Rolling gyro readings for rotation window
+  gyroQ: [],          // [{t, b, g}]
+
+  // Gait calibration sample buffer
+  gaitBuf: [],
+  stepCount: 0,
+  lastPeak: 0,
+  lastMag: 0,
+
+  // Light calibration buffer
+  lightBuf: [],
+  lastLux: null,
+
+  // Alarm state
+  pinAttempts: 0,
+  cancelTimer: null,
+  vibLoop: null,
+  audioCtx: null,
+  oscNode: null,
+  gainNode: null,
+  freqTimer: null,
+  locInterval: null,
+  wakeLock: null,
+  clockTimer: null,
+
+  // PIN setup state machine
+  pinPhase: 1,   // 1=enter 2=confirm
+  pinFirst: '',
+  pinBuf:   '',
+  disarmBuf: ''
+};
+
+// Sensitivity thresholds
+const THRESH = {
+  1: { lightMul: 4.0, gaitSig: 4.5, rotDeg: 65 },
+  2: { lightMul: 2.5, gaitSig: 3.0, rotDeg: 45 },
+  3: { lightMul: 1.5, gaitSig: 2.0, rotDeg: 30 }
+};
+const CORR_WINDOW = 3000; // ms — all 3 events must fall within this window
+
+// ─────────────────────────────────────────────────────────────
+//  UI helpers
+// ─────────────────────────────────────────────────────────────
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById('screen-' + id);
+  if (el) el.classList.add('active');
+}
+
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function setSensorStatus(key, state, text) {
+  const dot = document.getElementById('s-' + key);
+  const txt = document.getElementById('s-' + key + '-t');
+  if (dot) { dot.className = 'sdot ' + state; }
+  if (txt) txt.textContent = text;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Sensors — initialization
+// ─────────────────────────────────────────────────────────────
+async function requestMotionPermission() {
+  if (typeof DeviceMotionEvent !== 'undefined' &&
+      typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      return r === 'granted';
+    } catch { return false; }
+  }
+  return true;
+}
+
+async function requestOrientationPermission() {
+  if (typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceOrientationEvent.requestPermission();
+      return r === 'granted';
+    } catch { return false; }
+  }
+  return true;
+}
+
+let cameraFallbackRunning = false;
+let camVideo = null, camCanvas = null, camCtx = null, camInterval = null;
+
+async function initSensors() {
+  // ── Ambient light ──
+  let lightOk = false;
+  if ('AmbientLightSensor' in window) {
+    try {
+      const perm = await navigator.permissions.query({ name: 'ambient-light-sensor' });
+      if (perm.state !== 'denied') {
+        const als = new AmbientLightSensor({ frequency: 5 });
+        als.addEventListener('reading', () => onLux(als.illuminance));
+        als.addEventListener('error', () => initCameraFallback());
+        als.start();
+        lightOk = true;
+        S.sensors.light = true;
+        setSensorStatus('light', 'ok', 'Sensor de luz activo');
+      }
+    } catch {}
+  }
+  if (!lightOk && 'ondevicelight' in window) {
+    window.addEventListener('devicelight', e => onLux(e.value));
+    lightOk = true;
+    S.sensors.light = true;
+    setSensorStatus('light', 'ok', 'Sensor de luz activo');
+  }
+  if (!lightOk) {
+    await initCameraFallback();
+  }
+
+  // ── Accelerometer / Motion ──
+  const motionOk = await requestMotionPermission();
+  if (motionOk && 'DeviceMotionEvent' in window) {
+    window.addEventListener('devicemotion', onMotion, { passive: true });
+    S.sensors.accel = true;
+    setSensorStatus('accel', 'ok', 'Activo');
+  } else {
+    setSensorStatus('accel', 'err', 'No disponible');
+  }
+
+  // ── Gyroscope / Orientation ──
+  const orientOk = await requestOrientationPermission();
+  if (orientOk && 'DeviceOrientationEvent' in window) {
+    window.addEventListener('deviceorientation', onOrientation, { passive: true });
+    S.sensors.gyro = true;
+    setSensorStatus('gyro', 'ok', 'Activo');
+  } else {
+    setSensorStatus('gyro', 'err', 'No disponible');
+  }
+
+  // Update armed screen sensor dots
+  updateArmedDots();
+  updateCalibSummary();
+}
+
+async function initCameraFallback() {
+  if (cameraFallbackRunning) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 32 }, height: { ideal: 32 } }
+    });
+    camVideo = document.createElement('video');
+    camVideo.srcObject = stream;
+    camVideo.setAttribute('playsinline', '');
+    await camVideo.play();
+
+    camCanvas = document.createElement('canvas');
+    camCanvas.width = 32;
+    camCanvas.height = 32;
+    camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+
+    camInterval = setInterval(readCameraLux, 400);
+    cameraFallbackRunning = true;
+    S.calib.useCam = true;
+    S.sensors.light = true;
+    setSensorStatus('light', 'warn', 'Cámara (sin sensor de luz)');
+  } catch {
+    S.sensors.light = false;
+    setSensorStatus('light', 'err', 'Sin acceso a luz ambiental');
+  }
+}
+
+function readCameraLux() {
+  if (!camCtx || !camVideo || camVideo.readyState < 2) return;
+  try {
+    camCtx.drawImage(camVideo, 0, 0, 32, 32);
+    const d = camCtx.getImageData(0, 0, 32, 32).data;
+    let b = 0;
+    for (let i = 0; i < d.length; i += 4)
+      b += d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114;
+    onLux(b / (32 * 32));
+  } catch {}
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Sensor event handlers
+// ─────────────────────────────────────────────────────────────
+function onLux(v) {
+  S.lastLux = v;
+
+  // Update calibration screen display
+  const valEl = document.getElementById('light-val');
+  if (valEl) {
+    valEl.textContent = 'Valor actual: ' + Math.round(v) + (S.calib.useCam ? ' (brillo)' : ' lux');
+  }
+
+  // Collect calibration samples
+  if (S.calibLight) S.lightBuf.push(v);
+
+  // Detection
+  if (S.isArmed && !S.isAlarming) checkLight(v);
+}
+
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const x = a.x || 0, y = a.y || 0, z = a.z || 0;
+  const mag = Math.sqrt(x*x + y*y + z*z);
+
+  // Gait calibration sample collection
+  if (S.calibGait) {
+    S.gaitBuf.push({ x, y, z, mag, t: Date.now() });
+    detectStep(mag, y);
+  }
+
+  // Theft detection
+  if (S.isArmed && !S.isAlarming) checkMove(x, y, z, mag);
+}
+
+function onOrientation(e) {
+  if (!e.beta && !e.gamma) return;
+  const b = e.beta  || 0;
+  const g = e.gamma || 0;
+  const a = e.alpha || 0;
+  const now = Date.now();
+
+  // Push into rolling window
+  S.gyroQ.push({ t: now, b, g, a });
+  // Prune readings older than 500ms
+  S.gyroQ = S.gyroQ.filter(r => now - r.t <= 500);
+
+  // Theft detection
+  if (S.isArmed && !S.isAlarming) checkRot();
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Step detection (for calibration)
+// ─────────────────────────────────────────────────────────────
+function detectStep(mag, y) {
+  const threshold = S.calib.gaitMean ? S.calib.gaitMean * 1.25 : 11;
+  const now = Date.now();
+  // Peak crossing detection: rising past threshold after being below
+  if (mag > threshold && S.lastMag <= threshold && now - S.lastPeak > 280) {
+    S.stepCount++;
+    S.lastPeak = now;
+    const el = document.getElementById('step-count');
+    if (el) el.textContent = S.stepCount;
+  }
+  S.lastMag = mag;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Detection — individual sensor checks
+// ─────────────────────────────────────────────────────────────
+function checkLight(lux) {
+  if (!S.calib.lightDone) return;
+  const t = THRESH[S.sensitivity];
+  const base = S.calib.lightBaseline;
+  // Require both proportional increase AND absolute minimum increase
+  if (lux > base * t.lightMul && lux > base + 8) {
+    stamp('light');
+  }
+}
+
+function checkMove(x, y, z, mag) {
+  const t = THRESH[S.sensitivity];
+  let threshold;
+
+  if (S.calib.gaitDone) {
+    threshold = S.calib.gaitMean + t.gaitSig * S.calib.gaitStdDev;
+  } else {
+    // Uncalibrated fallback: fixed high threshold
+    threshold = 22;
+  }
+
+  // Phone pulled upward = positive Y axis (standard Android)
+  const isUpward = y > 3.5;
+  if (mag > threshold && isUpward) {
+    stamp('move');
+  }
+}
+
+function checkRot() {
+  if (S.gyroQ.length < 2) return;
+  const t = THRESH[S.sensitivity];
+  const first = S.gyroQ[0];
+  const last  = S.gyroQ[S.gyroQ.length - 1];
+
+  const db = Math.abs(angDiff(first.b, last.b));
+  const dg = Math.abs(angDiff(first.g, last.g));
+  const da = Math.abs(angDiff(first.a, last.a));
+  const maxRot = Math.max(db, dg, da);
+
+  if (maxRot > t.rotDeg) stamp('rot');
+}
+
+function angDiff(a, b) {
+  let d = b - a;
+  if (d >  180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Correlation engine
+// ─────────────────────────────────────────────────────────────
+function stamp(key) {
+  S.ev[key] = Date.now();
+  correlate();
+}
+
+function correlate() {
+  if (S.isAlarming) return;
+  const { light, move, rot } = S.ev;
+  if (!light || !move || !rot) return;
+  const oldest = Math.min(light, move, rot);
+  const newest = Math.max(light, move, rot);
+  if (newest - oldest <= CORR_WINDOW) {
+    triggerAlarm();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Alarm
+// ─────────────────────────────────────────────────────────────
+function triggerAlarm() {
+  if (S.isAlarming) return;
+  S.isAlarming = true;
+  S.ev = { light: 0, move: 0, rot: 0 };
+  S.gyroQ = [];
+
+  show('alarm');
+  document.getElementById('alarm-loc').textContent = '📍 Obteniendo ubicación GPS...';
+
+  // Vibrate: long-long-long pattern
+  if (navigator.vibrate) {
+    navigator.vibrate([900, 100, 900, 100, 900]);
+  }
+
+  // Audio alarm
+  startAudio();
+
+  // Location → WhatsApp
+  fetchLocationAndAlert(false);
+
+  // 5-second cancel window
+  let sec = 5;
+  const ctEl = document.getElementById('countdown-text');
+  const falseBtn = document.getElementById('btn-false-alarm');
+  ctEl.textContent = `Cancela en ${sec} segundos`;
+  falseBtn.style.display = 'block';
+
+  S.cancelTimer = setInterval(() => {
+    sec--;
+    if (sec > 0) {
+      ctEl.textContent = `Cancela en ${sec} segundos`;
+    } else {
+      clearInterval(S.cancelTimer);
+      S.cancelTimer = null;
+      falseBtn.style.display = 'none';
+      ctEl.textContent = 'Ingresa PIN para desactivar';
+      continuousVibrate();
+    }
+  }, 1000);
+
+  // Location tracking every 30s (premium-labelled but functional)
+  S.locInterval = setInterval(() => {
+    if (!S.isAlarming) { clearInterval(S.locInterval); return; }
+    fetchLocationAndAlert(true);
+  }, 30000);
+
+  document.getElementById('live-loc').classList.add('show');
+}
+
+function continuousVibrate() {
+  if (!S.isAlarming) return;
+  if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 500]);
+  S.vibLoop = setTimeout(continuousVibrate, 2000);
+}
+
+function stopAlarm(disarm = true) {
+  S.isAlarming = false;
+  clearInterval(S.cancelTimer);
+  clearInterval(S.locInterval);
+  clearTimeout(S.vibLoop);
+
+  if (navigator.vibrate) navigator.vibrate(0);
+  stopAudio();
+
+  document.getElementById('screen-alarm').style.animation = '';
+  document.getElementById('live-loc').classList.remove('show');
+
+  S.ev = { light: 0, move: 0, rot: 0 };
+  S.gyroQ = [];
+
+  if (disarm) {
+    S.isArmed = false;
+    S.pinAttempts = 0;
+    show('main');
+    updateCalibSummary();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Web Audio alarm
+// ─────────────────────────────────────────────────────────────
+function startAudio() {
+  try {
+    S.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    S.oscNode  = S.audioCtx.createOscillator();
+    S.gainNode = S.audioCtx.createGain();
+
+    S.oscNode.connect(S.gainNode);
+    S.gainNode.connect(S.audioCtx.destination);
+    S.oscNode.type = 'sawtooth';
+    S.oscNode.frequency.setValueAtTime(840, S.audioCtx.currentTime);
+    S.gainNode.gain.setValueAtTime(0.7, S.audioCtx.currentTime);
+    S.oscNode.start();
+
+    let hi = true;
+    S.freqTimer = setInterval(() => {
+      if (!S.isAlarming || !S.oscNode) { clearInterval(S.freqTimer); return; }
+      hi = !hi;
+      S.oscNode.frequency.setValueAtTime(hi ? 840 : 620, S.audioCtx.currentTime);
+    }, 280);
+  } catch (e) {
+    console.warn('Audio init failed:', e);
+  }
+}
+
+function stopAudio() {
+  clearInterval(S.freqTimer);
+  try {
+    if (S.gainNode) S.gainNode.gain.setValueAtTime(0, S.audioCtx.currentTime);
+    if (S.oscNode)  S.oscNode.stop(S.audioCtx.currentTime + 0.05);
+    setTimeout(() => { try { S.audioCtx && S.audioCtx.close(); } catch {} }, 200);
+  } catch {}
+  S.oscNode = S.gainNode = S.audioCtx = null;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Location + WhatsApp
+// ─────────────────────────────────────────────────────────────
+function fetchLocationAndAlert(isUpdate) {
+  if (!('geolocation' in navigator)) {
+    document.getElementById('alarm-loc').textContent = '📍 GPS no disponible';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const locEl = document.getElementById('alarm-loc');
+      if (locEl) locEl.textContent = `📍 Lat ${lat}, Lng ${lng}`;
+      sendWhatsApp(lat, lng, isUpdate);
+    },
+    () => {
+      const locEl = document.getElementById('alarm-loc');
+      if (locEl && !isUpdate) locEl.textContent = '📍 No se pudo obtener GPS';
+    },
+    { timeout: 8000, enableHighAccuracy: true }
+  );
+}
+
+function sendWhatsApp(lat, lng, isUpdate) {
+  const contact = Store.get('contact', null);
+  if (!contact || !contact.phone) return;
+
+  const now   = new Date();
+  const time  = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  const date  = now.toLocaleDateString('es-CO');
+  const maps  = `https://maps.google.com/?q=${lat},${lng}`;
+  const header = isUpdate ? '🔄 ACTUALIZACIÓN DE UBICACIÓN - GuardIA' : '🚨 GuardIA - Posible robo detectado';
+
+  const msg = `${header}
+📍 Mi ubicación: ${maps}
+⏰ ${time} — ${date}
+${isUpdate ? 'Seguimiento activo...' : 'Responde OK si estás bien'}`;
+
+  const phone = contact.phone.replace(/\D/g, '');
+  const url   = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+function sendEmergencyMsg() {
+  const contact = Store.get('contact', null);
+  if (!contact || !contact.phone) return;
+  const now  = new Date();
+  const time = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  const msg  = `⚠️ EMERGENCIA — GuardIA
+No puedo desactivar la alarma (3 intentos fallidos de PIN)
+⏰ ${time}
+¡Llámame ahora!`;
+  const phone = contact.phone.replace(/\D/g, '');
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// ─────────────────────────────────────────────────────────────
+//  PIN — Setup (two-phase: enter + confirm)
+// ─────────────────────────────────────────────────────────────
+function resetPinSetup() {
+  S.pinPhase = 1;
+  S.pinFirst = '';
+  S.pinBuf   = '';
+  document.getElementById('pin-setup-title').textContent = 'Crea tu PIN';
+  document.getElementById('pin-setup-desc').textContent  = 'Este PIN desactiva la alarma. 3 intentos fallidos envía alerta de emergencia.';
+  document.getElementById('pin-setup-hint').textContent  = 'Ingresa 4 dígitos';
+  renderPinDots('sd', '');
+}
+
+function handleSetupKey(n) {
+  if (n === '⌫') { S.pinBuf = S.pinBuf.slice(0, -1); }
+  else if (S.pinBuf.length < 4) { S.pinBuf += n; }
+
+  renderPinDots('sd', S.pinBuf);
+
+  if (S.pinBuf.length < 4) return;
+
+  if (S.pinPhase === 1) {
+    S.pinFirst = S.pinBuf;
+    S.pinBuf   = '';
+    S.pinPhase = 2;
+    document.getElementById('pin-setup-title').textContent = 'Confirma tu PIN';
+    document.getElementById('pin-setup-hint').textContent  = 'Ingresa el mismo PIN';
+    renderPinDots('sd', '');
+  } else {
+    if (S.pinBuf === S.pinFirst) {
+      Store.set('pin', S.pinBuf);
+      document.getElementById('pin-setup-hint').textContent = '✅ PIN guardado';
+      renderPinDots('sd', '');
+      setTimeout(() => { resetPinSetup(); show('calib-light'); }, 700);
+    } else {
+      document.getElementById('pin-setup-hint').textContent = '❌ No coinciden. Intenta de nuevo.';
+      shakePin('sd');
+      S.pinPhase = 1;
+      S.pinFirst = '';
+      S.pinBuf   = '';
+      setTimeout(() => {
+        document.getElementById('pin-setup-hint').textContent = 'Ingresa 4 dígitos';
+        renderPinDots('sd', '');
+        document.getElementById('pin-setup-title').textContent = 'Crea tu PIN';
+      }, 800);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  PIN — Disarm
+// ─────────────────────────────────────────────────────────────
+function handleDisarmKey(n) {
+  if (n === '⌫') { S.disarmBuf = S.disarmBuf.slice(0, -1); }
+  else if (S.disarmBuf.length < 4) { S.disarmBuf += n; }
+
+  renderPinDots('dd', S.disarmBuf);
+
+  if (S.disarmBuf.length < 4) return;
+
+  const saved = Store.get('pin', null);
+  if (S.disarmBuf === saved) {
+    stopAlarm(true);
+    S.disarmBuf = '';
+    renderPinDots('dd', '');
+    document.getElementById('disarm-attempts').textContent = '';
+    toast('✅ Alarma desactivada');
+  } else {
+    S.pinAttempts++;
+    shakePin('dd');
+    S.disarmBuf = '';
+
+    const left = 3 - S.pinAttempts;
+    if (S.pinAttempts >= 3) {
+      sendEmergencyMsg();
+      document.getElementById('disarm-attempts').textContent = '⚠️ Alerta de emergencia enviada';
+      S.pinAttempts = 0;
+    } else {
+      document.getElementById('disarm-attempts').textContent =
+        `PIN incorrecto. ${left} intento${left !== 1 ? 's' : ''} restante${left !== 1 ? 's' : ''}`;
+    }
+    setTimeout(() => renderPinDots('dd', ''), 450);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  PIN dot rendering
+// ─────────────────────────────────────────────────────────────
+function renderPinDots(prefix, buf) {
+  for (let i = 0; i < 4; i++) {
+    const d = document.getElementById(prefix + i);
+    if (!d) continue;
+    d.className = 'pin-dot' + (i < buf.length ? ' on' : '');
+  }
+}
+
+function shakePin(prefix) {
+  for (let i = 0; i < 4; i++) {
+    const d = document.getElementById(prefix + i);
+    if (!d) continue;
+    d.className = 'pin-dot wrong';
+  }
+  if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Calibration — Light
+// ─────────────────────────────────────────────────────────────
+let lightCalibTimer = null;
+
+function startLightCalib() {
+  S.lightBuf  = [];
+  S.calibLight = true;
+  const DURATION = 5000;
+
+  document.getElementById('light-ring').classList.add('active');
+  document.getElementById('light-status').textContent = 'Midiendo nivel de oscuridad...';
+  document.getElementById('light-icon').textContent   = '🌑';
+  document.getElementById('btn-light-start').disabled  = true;
+  document.getElementById('btn-light-skip').disabled   = true;
+
+  const start = Date.now();
+  const fill  = document.getElementById('light-fill');
+
+  lightCalibTimer = setInterval(() => {
+    const pct = Math.min(100, ((Date.now() - start) / DURATION) * 100);
+    fill.style.height = pct + '%';
+    if (pct >= 100) {
+      clearInterval(lightCalibTimer);
+      finishLightCalib();
+    }
+  }, 150);
+}
+
+function finishLightCalib() {
+  S.calibLight = false;
+  const ring = document.getElementById('light-ring');
+  ring.classList.remove('active');
+
+  if (S.lightBuf.length > 3) {
+    const avg = S.lightBuf.reduce((a, b) => a + b, 0) / S.lightBuf.length;
+    S.calib.lightBaseline = avg;
+    S.calib.lightDone     = true;
+    ring.classList.add('done');
+    document.getElementById('light-icon').textContent   = '✅';
+    document.getElementById('light-status').textContent = `Calibrado: ${Math.round(avg)} ${S.calib.useCam ? '(brillo)' : 'lux'} en bolsillo`;
+    Store.set('calib', S.calib);
+  } else {
+    document.getElementById('light-icon').textContent   = '⚠️';
+    document.getElementById('light-status').textContent = 'Pocas lecturas. Sensor no disponible.';
+  }
+
+  document.getElementById('btn-light-start').disabled = false;
+  document.getElementById('btn-light-skip').disabled  = false;
+  setTimeout(() => show('calib-gait'), 1400);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Calibration — Gait
+// ─────────────────────────────────────────────────────────────
+let gaitCalibTimer = null;
+
+function startGaitCalib() {
+  S.gaitBuf    = [];
+  S.calibGait  = true;
+  S.stepCount  = 0;
+  S.lastPeak   = 0;
+  S.lastMag    = 0;
+
+  const TARGET_STEPS = 10;
+  const MAX_MS       = 14000;
+
+  document.getElementById('gait-ring').classList.add('active');
+  document.getElementById('gait-status').textContent = 'Camina normalmente...';
+  document.getElementById('gait-icon').textContent   = '🏃';
+  document.getElementById('step-count').textContent  = '0';
+  document.getElementById('btn-gait-start').disabled = true;
+  document.getElementById('btn-gait-skip').disabled  = true;
+
+  const start = Date.now();
+  const fill  = document.getElementById('gait-fill');
+
+  gaitCalibTimer = setInterval(() => {
+    const elapsed = Date.now() - start;
+    const byStep  = (S.stepCount / TARGET_STEPS) * 100;
+    const byTime  = (elapsed / MAX_MS) * 100;
+    fill.style.height = Math.min(100, Math.max(byStep, byTime)) + '%';
+
+    if (S.stepCount >= TARGET_STEPS || elapsed >= MAX_MS) {
+      clearInterval(gaitCalibTimer);
+      finishGaitCalib();
+    }
+  }, 200);
+}
+
+function finishGaitCalib() {
+  S.calibGait = false;
+  const ring = document.getElementById('gait-ring');
+  ring.classList.remove('active');
+  document.getElementById('btn-gait-start').disabled = false;
+  document.getElementById('btn-gait-skip').disabled  = false;
+
+  const mags = S.gaitBuf.map(s => s.mag);
+  if (mags.length > 10) {
+    const mean = mags.reduce((a, b) => a + b, 0) / mags.length;
+    const variance = mags.reduce((a, b) => a + (b - mean) ** 2, 0) / mags.length;
+    const std = Math.sqrt(variance);
+
+    S.calib.gaitMean   = mean;
+    S.calib.gaitStdDev = std;
+    S.calib.gaitDone   = true;
+
+    ring.classList.add('done');
+    document.getElementById('gait-icon').textContent   = '✅';
+    document.getElementById('gait-status').textContent = `Calibrado: media ${mean.toFixed(1)}, σ ${std.toFixed(1)}`;
+    Store.set('calib', S.calib);
+  } else {
+    document.getElementById('gait-icon').textContent   = '⚠️';
+    document.getElementById('gait-status').textContent = 'Pocas muestras. Se usarán umbrales por defecto.';
+  }
+
+  setTimeout(() => { show('main'); updateCalibSummary(); }, 1400);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Arm / Disarm
+// ─────────────────────────────────────────────────────────────
+function arm() {
+  S.isArmed    = true;
+  S.isAlarming = false;
+  S.pinAttempts = 0;
+  S.ev         = { light: 0, move: 0, rot: 0 };
+  S.gyroQ      = [];
+  Store.set('sensitivity', S.sensitivity);
+
+  show('armed');
+  updateArmedDots();
+  startArmedClock();
+
+  // Request wake lock to keep screen from sleeping
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen')
+      .then(wl => { S.wakeLock = wl; })
+      .catch(() => {});
+  }
+
+  toast('🛡️ Protección activada');
+}
+
+function disarm() {
+  S.isArmed    = false;
+  S.isAlarming = false;
+  clearInterval(S.clockTimer);
+  if (S.wakeLock) { try { S.wakeLock.release(); } catch {} S.wakeLock = null; }
+}
+
+function startArmedClock() {
+  clearInterval(S.clockTimer);
+  const el = document.getElementById('armed-clock');
+  const tick = () => {
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  };
+  tick();
+  S.clockTimer = setInterval(tick, 1000);
+}
+
+function updateArmedDots() {
+  const keys = ['light', 'accel', 'gyro'];
+  const ids  = ['as-light', 'as-accel', 'as-gyro'];
+  keys.forEach((k, i) => {
+    const d = document.getElementById(ids[i]);
+    if (d) d.classList.toggle('on', S.sensors[k]);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Sensitivity slider gradient
+// ─────────────────────────────────────────────────────────────
+function updateSlider(val) {
+  S.sensitivity = +val;
+  const pct = ((val - 1) / 2) * 100;
+  const slider = document.getElementById('sens-slider');
+  if (slider) slider.style.background =
+    `linear-gradient(to right, var(--green) ${pct}%, var(--border) ${pct}%)`;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Calibration summary on main screen
+// ─────────────────────────────────────────────────────────────
+function updateCalibSummary() {
+  const lDot  = document.getElementById('cal-light-dot');
+  const lText = document.getElementById('cal-light-text');
+  const gDot  = document.getElementById('cal-gait-dot');
+  const gText = document.getElementById('cal-gait-text');
+
+  if (S.calib.lightDone) {
+    if (lDot)  lDot.style.background  = 'var(--green)';
+    if (lText) lText.textContent = `Luz: calibrada (${Math.round(S.calib.lightBaseline)} base)`;
+  } else {
+    if (lDot)  lDot.style.background  = 'var(--border)';
+    if (lText) lText.textContent = 'Luz: no calibrada (umbral por defecto)';
+  }
+
+  if (S.calib.gaitDone) {
+    if (gDot)  gDot.style.background  = 'var(--green)';
+    if (gText) gText.textContent = `Marcha: calibrada (σ ${S.calib.gaitStdDev ? S.calib.gaitStdDev.toFixed(1) : '?'})`;
+  } else {
+    if (gDot)  gDot.style.background  = 'var(--border)';
+    if (gText) gText.textContent = 'Marcha: no calibrada (umbral por defecto)';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Event wiring
+// ─────────────────────────────────────────────────────────────
+function wireEvents() {
+  // ── Welcome ──
+  document.getElementById('btn-welcome-start').addEventListener('click', async () => {
+    await initSensors();
+    // Pre-fill contact if saved
+    const c = Store.get('contact', null);
+    if (c) {
+      document.getElementById('inp-contact-name').value  = c.name  || '';
+      document.getElementById('inp-contact-phone').value = c.phone || '';
+    }
+    show('contact');
+  });
+
+  document.getElementById('btn-welcome-skip').addEventListener('click', async () => {
+    const calib = Store.get('calib', null);
+    const pin   = Store.get('pin', null);
+    if (calib && pin) {
+      S.calib       = { ...S.calib, ...calib };
+      S.sensitivity = Store.get('sensitivity', 2);
+      await initSensors();
+      updateSlider(S.sensitivity);
+      updateCalibSummary();
+      show('main');
+    } else {
+      toast('No hay configuración guardada. Completa el setup primero.');
+    }
+  });
+
+  // ── Contact ──
+  document.getElementById('btn-contact-next').addEventListener('click', () => {
+    const name  = document.getElementById('inp-contact-name').value.trim();
+    const phone = document.getElementById('inp-contact-phone').value.trim();
+    if (!name || !phone) { toast('Completa nombre y número'); return; }
+    Store.set('contact', { name, phone });
+    resetPinSetup();
+    show('pin');
+  });
+
+  document.getElementById('btn-test-contact').addEventListener('click', () => {
+    const phone = document.getElementById('inp-contact-phone').value.trim();
+    if (!phone) { toast('Ingresa un número primero'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat  = pos.coords.latitude.toFixed(6);
+      const lng  = pos.coords.longitude.toFixed(6);
+      const maps = `https://maps.google.com/?q=${lat},${lng}`;
+      const msg  = `🧪 PRUEBA — GuardIA\n📍 Ubicación: ${maps}\nSistema configurado correctamente ✅`;
+      const num  = phone.replace(/\D/g, '');
+      window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, '_blank');
+      toast('Abriendo WhatsApp...');
+    }, () => toast('No se pudo obtener GPS para la prueba'));
+  });
+
+  // ── PIN Setup pad ──
+  document.getElementById('pin-setup-pad').querySelectorAll('.nkey').forEach(btn => {
+    btn.addEventListener('click', () => { const n = btn.dataset.n; if (n !== undefined) handleSetupKey(n); });
+  });
+
+  // ── Light calibration ──
+  document.getElementById('btn-light-start').addEventListener('click', startLightCalib);
+  document.getElementById('btn-light-skip').addEventListener('click', () => {
+    initCameraFallback().then(() => show('calib-gait'));
+  });
+
+  // ── Gait calibration ──
+  document.getElementById('btn-gait-start').addEventListener('click', startGaitCalib);
+  document.getElementById('btn-gait-skip').addEventListener('click', () => { show('main'); updateCalibSummary(); });
+
+  // ── Main screen ──
+  document.getElementById('sens-slider').addEventListener('input', e => updateSlider(e.target.value));
+  document.getElementById('btn-arm').addEventListener('click', () => {
+    const pin = Store.get('pin', null);
+    if (!pin) { toast('Primero configura un PIN de desactivación'); return; }
+    arm();
+  });
+  document.getElementById('btn-edit-contact').addEventListener('click', () => show('contact'));
+  document.getElementById('btn-premium').addEventListener('click', () => toast('⭐ Próximamente disponible'));
+  document.getElementById('btn-ads').addEventListener('click', () => toast('📺 Función próximamente disponible'));
+
+  // ── Armed screen — tap anywhere to disarm ──
+  document.getElementById('screen-armed').addEventListener('click', () => {
+    if (!S.isArmed) return;
+    disarm();
+    show('main');
+    updateCalibSummary();
+    toast('Protección desactivada');
+  });
+
+  // ── Alarm screen ──
+  document.getElementById('btn-false-alarm').addEventListener('click', () => {
+    if (S.cancelTimer) { clearInterval(S.cancelTimer); S.cancelTimer = null; }
+    stopAlarm(true);
+    toast('Falsa alarma cancelada');
+  });
+
+  document.getElementById('btn-goto-disarm').addEventListener('click', () => {
+    S.disarmBuf = '';
+    renderPinDots('dd', '');
+    document.getElementById('disarm-attempts').textContent = '';
+    show('disarm');
+  });
+
+  // ── Disarm screen ──
+  document.getElementById('pin-disarm-pad').querySelectorAll('.nkey').forEach(btn => {
+    btn.addEventListener('click', () => { const n = btn.dataset.n; if (n !== undefined) handleDisarmKey(n); });
+  });
+
+  document.getElementById('btn-back-alarm').addEventListener('click', () => show('alarm'));
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Boot
+// ─────────────────────────────────────────────────────────────
+function boot() {
+  // Load persisted data
+  const calib = Store.get('calib', null);
+  if (calib) S.calib = { ...S.calib, ...calib };
+  S.sensitivity = Store.get('sensitivity', 2);
+
+  wireEvents();
+  updateSlider(S.sensitivity);
+
+  // Prevent back-navigation while armed/alarming
+  history.pushState(null, '', window.location.href);
+  window.addEventListener('popstate', () => {
+    if (S.isArmed || S.isAlarming) history.pushState(null, '', window.location.href);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+
+// Reload wake lock if tab becomes visible again
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.isArmed && !S.wakeLock) {
+    navigator.wakeLock && navigator.wakeLock.request('screen')
+      .then(wl => { S.wakeLock = wl; }).catch(() => {});
+  }
+});
+</script>
+</body>
+</html>
